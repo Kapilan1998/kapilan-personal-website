@@ -132,7 +132,8 @@ const Hero = () => {
               <img
                 src="/kapilan.webp"
                 alt="Profile"
-                fetchPriority="high"
+                // React 18 only forwards the lowercase attribute; camelCase triggers a warning and is dropped
+                {...{ fetchpriority: 'high' }}
                 className="w-full h-full object-cover"
                 style={{
                   transform: 'translateX(-5%) scale(1.1)' // Move left 5% and zoom 10%
