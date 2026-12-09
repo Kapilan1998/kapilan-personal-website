@@ -21,8 +21,11 @@ const ContactForm = ({
   onBlur,
   errors
 }: ContactFormProps) => {
-  const handleSubmit = useCallback(async (e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // honeypot: real users never see or tick this field, bots usually do
+    const honeypot = e.currentTarget.elements.namedItem('botcheck') as HTMLInputElement | null;
+    if (honeypot?.checked) return;
     await onSubmit(formData);
   }, [onSubmit, formData]);
 
@@ -39,7 +42,14 @@ const ContactForm = ({
       transition={{ delay: 0.2, duration: 0.6 }}
     >
       <form onSubmit={handleSubmit} className="highlight-card glass p-6 md:p-8 rounded-2xl space-y-5 md:space-y-6">
-        <input type="hidden" name="botcheck" value="" />
+        <input
+          type="checkbox"
+          name="botcheck"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+        />
         
         {fields.map((field) => (
           <div key={field.id} className="relative">
