@@ -1,5 +1,5 @@
 import { motion, useInView } from 'framer-motion';
-import { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect, useState, useMemo } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -30,7 +30,7 @@ const technologies = [
   { name: 'Checkmk', icon: 'checkmk.webp', url: 'https://checkmk.com/', category: 'DevOps' },
   { name: 'Proxmox VE', icon: 'proxmox.webp', url: 'https://proxmox.com/en/', category: 'DevOps' },
   { name: 'Dokploy', icon: 'dokploy.webp', url: 'https://dokploy.com/', category: 'DevOps' },
-  { name: 'Nexus Repository', icon: 'nexus.webp', url: 'https://help.sonatype.com/en/sonatype-nexus-repository.html', category: 'DevOps' },
+  { name: 'Terraform', icon: '/icons/terraform.svg', url: 'https://www.terraform.io', category: 'DevOps' },
   { name: 'Tailscale', icon: 'tailscale.webp', url: 'https://tailscale.com', category: 'DevOps' },
   { name: 'GitHub Actions', icon: 'github-actions.webp', url: 'https://github.com/features/actions', category: 'DevOps' },
   { name: 'Wazuh', icon: 'wazuh.webp', url: 'https://wazuh.com', category: 'DevOps' },
@@ -79,17 +79,29 @@ const FloatingParticles = () => {
     return () => window.removeEventListener('resize', checkSize);
   }, []);
 
+  // Random values generated once, so re-renders don't make the dots jump
+  const particles = useMemo(
+    () =>
+      Array.from({ length: 15 }, () => ({
+        left: Math.random() * 100,
+        top: Math.random() * 100,
+        duration: 3 + Math.random() * 2,
+        delay: Math.random() * 2,
+      })),
+    []
+  );
+
   if (!isDesktop) return null;
 
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none">
-      {[...Array(15)].map((_, i) => (
+      {particles.map((p, i) => (
         <motion.div
           key={i}
           className="absolute w-1 h-1 bg-primary/30 rounded-full"
           style={{
-            left: `${Math.random() * 100}%`,
-            top: `${Math.random() * 100}%`,
+            left: `${p.left}%`,
+            top: `${p.top}%`,
           }}
           animate={{
             y: [0, -30, 0],
@@ -97,9 +109,9 @@ const FloatingParticles = () => {
             scale: [1, 1.5, 1],
           }}
           transition={{
-            duration: 3 + Math.random() * 2,
+            duration: p.duration,
             repeat: Infinity,
-            delay: Math.random() * 2,
+            delay: p.delay,
             ease: "easeInOut",
           }}
         />
@@ -116,39 +128,40 @@ const Skills = () => {
   useEffect(() => {
     if (!ref.current) return;
 
-    cardsRef.current.forEach((card, index) => {
-      if (!card) return;
+    // gsap.context tracks only the tweens/triggers created here, so cleanup
+    // reverts this section's animations without touching any other ScrollTrigger.
+    const ctx = gsap.context(() => {
+      cardsRef.current.forEach((card, index) => {
+        if (!card) return;
 
-      gsap.fromTo(
-        card,
-        {
-          opacity: 0,
-          y: 40,
-          rotateX: 10,
-          scale: 0.95
-        },
-        {
-          opacity: 1,
-          y: 0,
-          rotateX: 0,
-          scale: 1,
-          duration: 0.6,
-          ease: 'power2.out',
-          scrollTrigger: {
-            trigger: card,
-            start: 'top 90%',
-            toggleActions: 'play none none reverse',
+        gsap.fromTo(
+          card,
+          {
+            opacity: 0,
+            y: 40,
+            rotateX: 10,
+            scale: 0.95
           },
-          delay: index * 0.05,
-        }
-      );
-    });
+          {
+            opacity: 1,
+            y: 0,
+            rotateX: 0,
+            scale: 1,
+            duration: 0.6,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: card,
+              start: 'top 90%',
+              toggleActions: 'play none none reverse',
+            },
+            delay: index * 0.05,
+          }
+        );
+      });
+    }, ref);
 
-    // Clean up triggers on unmount
-    return () => {
-      ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
-    };
-  }, [isInView]);
+    return () => ctx.revert();
+  }, []);
 
   const renderCategoryCard = (category: string, categoryIndex: number) => {
     const categoryTechs = technologies.filter((tech) => tech.category === category);
