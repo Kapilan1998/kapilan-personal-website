@@ -23,26 +23,48 @@ function ScrollRestoration() {
   const location = useLocation();
 
   useEffect(() => {
-    // saving scroll position before refresh
+    const key = `scrollPosition_${location.pathname}`;
+
+    // we handle restoration ourselves, so stop the browser from fighting us
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+
+    // saving scroll position before refresh / leaving (pagehide also covers mobile)
     const saveScrollPosition = () => {
-      sessionStorage.setItem(`scrollPosition_${location.pathname}`, window.scrollY.toString());
+      sessionStorage.setItem(key, window.scrollY.toString());
     };
 
-    // restore scroll position on mount
-    const savedPosition = sessionStorage.getItem(`scrollPosition_${location.pathname}`);
+    // restore scroll position once the lazy loaded sections have made the page
+    // tall enough to reach it (otherwise the browser clamps the scroll too early)
+    let intervalId: ReturnType<typeof setInterval> | undefined;
+    const savedPosition = sessionStorage.getItem(key);
     if (savedPosition) {
-      // use setTimeout to ensure DOM is ready
-      setTimeout(() => {
-        window.scrollTo(0, parseInt(savedPosition, 10));
-        // clear after restoring
-        sessionStorage.removeItem(`scrollPosition_${location.pathname}`);
-      }, 0);
+      const target = parseInt(savedPosition, 10);
+      const startedAt = Date.now();
+      const tryRestore = () => {
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        const timedOut = Date.now() - startedAt > 4000;
+        if (maxScroll >= target - 5 || timedOut) {
+          window.scrollTo(0, target);
+          sessionStorage.removeItem(key);
+          if (intervalId) clearInterval(intervalId);
+          return true;
+        }
+        return false;
+      };
+      if (!tryRestore()) {
+        intervalId = setInterval(tryRestore, 100);
+      }
     }
 
     window.addEventListener('beforeunload', saveScrollPosition);
-    
+    window.addEventListener('pagehide', saveScrollPosition);
+
     return () => {
+      if (intervalId) clearInterval(intervalId);
       window.removeEventListener('beforeunload', saveScrollPosition);
+      window.removeEventListener('pagehide', saveScrollPosition);
+      window.history.scrollRestoration = previousRestoration;
     };
   }, [location.pathname]);
 
