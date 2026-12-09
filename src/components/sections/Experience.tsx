@@ -158,7 +158,7 @@ const Experience = () => {
           <div className="absolute left-0 md:left-1/2 top-8 bottom-0 w-px bg-border md:-translate-x-1/2 hidden md:block" />
 
           {experiences.map((exp, index) => (
-            <div key={exp.company} className="relative mb-4 sm:mb-6 md:mb-8 last:mb-0">
+            <div key={`${exp.company}-${exp.period}`} className="relative mb-4 sm:mb-6 md:mb-8 last:mb-0">
               <motion.div
                 initial={{ opacity: 0, y: 40, scale: 0.95 }}
                 whileInView={{ opacity: 1, y: 0, scale: 1 }}
