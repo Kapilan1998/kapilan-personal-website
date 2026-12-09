@@ -26,41 +26,47 @@ const Navbar = () => {
   }, []);
 
   // Track active section using Intersection Observer
-// Track active section using Intersection Observer
+// One observer for the component's lifetime. Sections that are lazy loaded are
+// picked up as soon as they are added to the DOM (MutationObserver), so there is
+// no fixed delay and no duplicate observers.
 useEffect(() => {
-  const observerCallback = () => {
-    const sections = navItems.map(item => document.querySelector(item.href));
-    
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveSection(`#${entry.target.id}`);
-          }
-        });
-      },
-      {
-        rootMargin: '-20% 0px -60% 0px',
-        threshold: 0,
+  const observed = new Set<Element>();
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          setActiveSection(`#${entry.target.id}`);
+        }
+      });
+    },
+    {
+      rootMargin: '-20% 0px -60% 0px',
+      threshold: 0,
+    }
+  );
+
+  const observeAvailableSections = () => {
+    navItems.forEach((item) => {
+      const section = document.querySelector(item.href);
+      if (section && !observed.has(section)) {
+        observed.add(section);
+        observer.observe(section);
       }
-    );
-
-    sections.forEach((section) => {
-      if (section) observer.observe(section);
     });
-
-    return () => observer.disconnect();
   };
 
-  // wait a bit for lazy components to load
-  const timeoutId = setTimeout(observerCallback, 500);
-  
-  // also run on load
-  window.addEventListener('load', observerCallback);
-  
+  observeAvailableSections();
+
+  const mutationObserver = new MutationObserver(observeAvailableSections);
+  mutationObserver.observe(document.querySelector('main') ?? document.body, {
+    childList: true,
+    subtree: true,
+  });
+
   return () => {
-    clearTimeout(timeoutId);
-    window.removeEventListener('load', observerCallback);
+    mutationObserver.disconnect();
+    observer.disconnect();
   };
 }, []);
 
@@ -115,7 +121,7 @@ useEffect(() => {
                 onClick={(e) => handleNavClick(e, item.href)}
                 className={`relative px-3 py-2 rounded-lg font-medium transition-all duration-300 ${
                   isActive(item.href)
-                    ? 'text-primary'
+                    ? 'text-white'
                     : 'text-muted-foreground hover:text-foreground'
                   }`}
               >
@@ -124,11 +130,11 @@ useEffect(() => {
                 {isActive(item.href) && (
                   <motion.span
                     layoutId="activeNav"
-                    className="absolute inset-0 bg-primary/10 rounded-lg -z-10"
+                    className="absolute inset-0 bg-emerald-700 rounded-lg -z-10"
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                   />
                 )}
-                <span className={`absolute -bottom-1 left-1/2 -translate-x-1/2 h-0.5 bg-primary transition-all duration-300 ${
+                <span className={`absolute -bottom-1 left-1/2 -translate-x-1/2 h-0.5 bg-emerald-700 transition-all duration-300 ${
                   isActive(item.href) ? 'w-6' : 'w-0'
                   }`} />
               </button>
@@ -213,7 +219,7 @@ useEffect(() => {
                     onClick={(e) => handleNavClick(e, item.href)}
                     className={`block w-full text-left py-3 px-4 text-lg font-medium rounded-lg transition-all duration-300 ${
                       isActive(item.href)
-                        ? 'bg-primary/10 text-primary border-l-4 border-primary'
+                        ? 'bg-emerald-700 text-white border-l-4 border-emerald-900'
                         : 'text-foreground hover:bg-muted/50 hover:text-primary'
                       }`}
                   >
