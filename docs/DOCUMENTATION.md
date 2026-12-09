@@ -4,6 +4,56 @@ Running log of work done on this project. Add a new entry at the top for each wo
 
 ---
 
+## 2026-12-10
+
+Session flow: full-project study (no changes) → code review for optimization gaps, leaks and bugs → fixes → real-browser verification → two requested UI/content tweaks. Nothing was committed; all changes are uncommitted in the working tree.
+
+### 1. Review fixes (bugs and leaks)
+
+- `layout/Navbar.tsx`: the active-section `IntersectionObserver` was created inside a callback whose cleanup was never returned to the effect, and it ran twice (500ms timeout + `load`), leaking observers. Also, sections that lazy-loaded after the 500ms guess were never highlighted. Replaced with one observer plus a `MutationObserver` on `<main>` that picks up lazy sections as they mount; both are disconnected on unmount.
+- `sections/ContactForm.tsx`: the `botcheck` honeypot was a hidden input that was never sent anywhere. It is now an off-screen, `aria-hidden`, `tabIndex=-1` checkbox, and a ticked box silently blocks the submit.
+- `3d/FloatingGeometry.tsx`: the render loop ran forever even when the hero was scrolled away. It now uses `frameloop="never"` while off-screen (IntersectionObserver) and caps `dpr` at `[1, 1.5]`.
+- `sections/Skills.tsx`: GSAP animations now run in `gsap.context(...)` with `ctx.revert()` cleanup, instead of killing every ScrollTrigger on the page. Effect deps changed from `[isInView]` to `[]` (no teardown/rebuild). `FloatingParticles` random values moved into `useMemo` so dots no longer jump on re-render.
+- `sections/Projects.tsx`: observer cleanup now calls `observer.disconnect()` (also removes the old `ref.current`-in-cleanup lint warning).
+- `App.tsx` `ScrollRestoration`: restore now waits (polls up to 4s) until the lazy sections make the page tall enough, sets `history.scrollRestoration = 'manual'`, and also saves on `pagehide` (mobile).
+- Theme flash: `ThemeProvider.tsx` reads localStorage in the `useState` initializer, and `index.html` has a small inline script that applies `light` before the app bundle loads.
+
+### 2. Browser verification (Playwright, dev server, 1280px)
+
+- Nav highlight follows scroll through About, Skills, Experience, Projects, Contact (including lazy ones).
+- Refresh at 4200px restores to 4200px with the right tab highlighted.
+- With `theme=light` stored, `<html>` is `light` on load and the inline script precedes the bundle.
+- Skills cards go opacity 0 → 1 on scroll and reverse on scroll up (intended `toggleActions`).
+- WebGL draw calls: 240/s with hero visible, 0 when scrolled away, 240/s again on return.
+- **Not tested:** real phones, Safari/Firefox, the pre-paint theme flash itself (only the end state), mobile widths for the changes below.
+
+### 3. Extra bugs found by the console check
+
+- `Experience.tsx` used `key={exp.company}` while two roles share "CodeLantic (Pvt) Ltd" (duplicate React keys, risk of dropped/duplicated cards). Key is now `company-period`.
+- `Hero.tsx` passed `fetchPriority`, which React 18.3 does not forward (console error, LCP hint silently dropped). Now spread as lowercase `fetchpriority`; confirmed the attribute reaches the DOM.
+- Console errors went from 4 to 0. Two React Router v7 future-flag warnings remain (harmless).
+
+### 4. Requested UI/content changes
+
+- **Navbar active tab** (`layout/Navbar.tsx`): the active pill, underline bar and mobile active item were a faint `primary/10` tint. Now solid dark green (`emerald-700`) with white text in both themes (mobile item also gets an `emerald-900` left border). Checked by screenshot in light and dark. Change the shade by editing `emerald-700`.
+- **Skills, DevOps & Infrastructure** (`Skills.tsx`): replaced **Nexus Repository** with **Terraform** (`public/icons/terraform.svg`, devicon, self-hosted like the other SVGs). Deleted the now-unused `public/nexus.webp`. Icon verified loading, no console errors.
+  - Nexus is still named in the About bullets, the Highlights DevOps card, the HomeIt experience bullets and its tech tags; only the Skills tile was removed.
+  - Terraform is not mentioned anywhere else on the site yet.
+
+- **Scroll-to-top button** (`ui/ScrollToTop.tsx`): it was a translucent `glass` circle with a green arrow and a faint glow, so it nearly vanished on both themes. Now a solid dark green (`emerald-700`, `emerald-600` on hover) circle with a white bold arrow, a light-green border, a drop shadow, a soft pulsing ring (`animate-ping`) and an arrow that floats up and down continuously. Same position (bottom-right, `bottom-6 right-6`) and sizes (48px mobile, 56px desktop). Screenshot-verified in light and dark at 1280px and 390px, no horizontal overflow. Note the continuous pulse/float ignores `prefers-reduced-motion` like the rest of the site.
+
+### 5. Build checks
+
+`npx tsc --noEmit` clean. Lint on touched files shows only the old `useTheme` fast-refresh warning. `npm run build` re-run at the end of the session with all changes in place: succeeds in ~10s, main bundle 301.52KB → 301.92KB (98.36KB gzip), `Skills` 124.17KB, `Experience` 10.66KB, `FloatingGeometry` chunk unchanged at ~824KB.
+
+### 6. Still open
+
+- Review items not done: fewer motion instances on Experience/Projects (a `whileInView` per tag), self-hosted fonts, cache and security headers in `vercel.json`, `prefers-reduced-motion`, contact popup accessibility (dialog role, focus trap, Escape), dependency cleanup (unused Radix/shadcn/react-query/recharts/zod packages and `ui/*` files, dead `App.css`, duplicate `use-toast.ts`), 7 remaining `npm audit` findings.
+- `docs/ARCHITECTURE.md` is stale: it still lists `QueryClientProvider`/Toasters/Tooltip in `App.tsx`, `next-themes`, and react-hook-form + Zod in Contact. The theme is a custom provider and the form validates by hand.
+- `Skills.tsx` still lacks TypeScript, Next.js, Redis, Supabase, Flyway, Sentry, Traefik, HAProxy and pfSense.
+
+---
+
 ## 2026-10-04
 
 **About section refreshed against the two latest resumes (`about/Journey.tsx`, `about/Highlights.tsx`)**
