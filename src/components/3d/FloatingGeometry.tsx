@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useState, useEffect } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Float, MeshDistortMaterial, Icosahedron, Octahedron, Torus } from '@react-three/drei';
 import * as THREE from 'three';
@@ -91,9 +91,26 @@ const ParticleField = () => {
 };
 
 const FloatingGeometry = () => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isVisible, setIsVisible] = useState(true);
+
+  // Stop the render loop while the hero is scrolled out of view
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { threshold: 0 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="absolute inset-0 -z-10">
+    <div ref={containerRef} className="absolute inset-0 -z-10">
       <Canvas
+        frameloop={isVisible ? 'always' : 'never'}
+        dpr={[1, 1.5]}
         camera={{ position: [0, 0, 8], fov: 60 }}
         style={{ background: 'transparent' }}
       >
